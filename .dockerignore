@@ -1,0 +1,44 @@
+# build context rules
+.dockerignore
+
+# dependencies and build artifacts
+node_modules
+dist
+src/generated
+coverage
+
+# repository and tooling
+.git
+.github
+.claude
+.agents
+.codex
+
+# keep only the example env file
+.env
+.env.*
+!.env.example
+
+# editor and os files
+.vscode
+.idea
+.DS_Store
+
+# logs and build cache
+*.log
+*.tsbuildinfo
+
+# deployment files
+Dockerfile*
+docker-compose*.yml
+Makefile
+nginx.conf
+
+# docs and guides
+README.md
+DECISIONS.md
+AGENTS.md
+CLAUDE.md
+
+# tests
+tests
