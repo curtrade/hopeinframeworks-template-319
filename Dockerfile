@@ -1,5 +1,5 @@
-# build stage
-FROM node:22-alpine AS builder
+# keep the prisma cli and migrations available before pruning
+FROM node:22-alpine AS dependencies
 
 WORKDIR /app
 
@@ -13,7 +13,8 @@ COPY prisma.config.ts ./
 
 RUN npm ci
 
-# cache dependencies separately
+FROM dependencies AS builder
+
 COPY tsconfig*.json nest-cli.json ./
 COPY src ./src
 

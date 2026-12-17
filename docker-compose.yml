@@ -11,13 +11,46 @@ services:
       timeout: 5s
       retries: 10
 
-  app:
-    build: .
-    environment:
+  # run migrations once before starting replicas
+  migrate:
+    build:
+      context: .
+      target: dependencies
+    command: ["./node_modules/.bin/prisma", "migrate", "deploy"]
+    environment: &database
       DATABASE_URL: postgresql://postgres:postgres@db:5432/postgres
     depends_on:
       db:
         condition: service_healthy
+
+  app:
+    build:
+      context: .
+      target: production
+    environment: *database
+    deploy:
+      replicas: 2
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    # wait for graphql before routing traffic
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3000/graphql', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ query: '{ ping }' })
+          }).then(r => r.json()).then(r => process.exit(r.data?.ping === 'pong' ? 0 : 1))
+          .catch(() => process.exit(1))
+      interval: 17s
+      start_period: 30s
+      start_interval: 2s
+      timeout: 5s
+      retries: 3
 
   nginx:
     image: nginx:alpine
@@ -26,7 +59,8 @@ services:
     ports:
       - "3000:80"
     depends_on:
-      - app
+      app:
+        condition: service_healthy
 
 volumes:
   db-data:
