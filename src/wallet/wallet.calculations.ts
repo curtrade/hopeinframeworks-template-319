@@ -11,6 +11,7 @@ export type Entry = Pick<
 };
 
 type AccountLedger = {
+  id: number;
   currency: string;
   incoming: readonly Entry[];
   outgoing: readonly Entry[];
@@ -65,6 +66,7 @@ export function calculateAccount(account: AccountLedger) {
     }));
 
   return {
+    id: account.id,
     currency: account.currency,
     units: ACCOUNT_UNITS,
     balance: toMinorUnits(balance),

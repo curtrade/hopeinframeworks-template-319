@@ -19,6 +19,9 @@ export class WalletTransaction {
 
 @ObjectType()
 export class WalletAccount {
+  @Field(() => Int)
+  id!: number;
+
   @Field()
   currency!: string;
 
