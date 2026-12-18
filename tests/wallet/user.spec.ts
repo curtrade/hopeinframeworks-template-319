@@ -10,7 +10,7 @@ const source = `
   query Wallet($name: String!) {
     user(name: $name) {
       name
-      accounts { currency balance available transactions { amount createdAt } }
+      accounts { currency units balance available transactions { amount createdAt } }
       monthlyStats { month income expense count }
     }
   }
@@ -69,6 +69,7 @@ test('returns the requested wallet fields in minor units', async () => {
     accounts: [
       {
         currency: 'USD',
+        units: 'cents',
         balance: 1234,
         available: 1234,
         transactions: [{ amount: 1234, createdAt: createdAt.toISOString() }],

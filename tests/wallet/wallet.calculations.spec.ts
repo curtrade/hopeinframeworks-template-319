@@ -71,11 +71,18 @@ test('history includes all statuses, newest first, then highest id', () => {
   ]);
 });
 
+test('the units label stays the same across currencies', () => {
+  expect(calculateAccount({ ...account, currency: 'GBP' })).toMatchObject({
+    units: 'cents',
+  });
+});
+
 test('an empty account has zero totals and no history', () => {
   expect(
     calculateAccount({ currency: 'EUR', incoming: [], outgoing: [] }),
   ).toEqual({
     currency: 'EUR',
+    units: 'cents',
     balance: 0,
     available: 0,
     transactions: [],
