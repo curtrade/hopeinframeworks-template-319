@@ -1,6 +1,6 @@
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { WalletService } from './wallet.service.js';
-import { DepositInput } from './wallet.inputs.js';
+import { DepositInput, WithdrawInput } from './wallet.inputs.js';
 import { WalletPayload, WalletUser } from './wallet.types.js';
 
 @Resolver(() => WalletUser)
@@ -17,5 +17,10 @@ export class WalletResolver {
   @Mutation(() => WalletPayload)
   deposit(@Args('input') input: DepositInput): Promise<WalletPayload> {
     return this.wallet.deposit(input);
+  }
+
+  @Mutation(() => WalletPayload)
+  withdraw(@Args('input') input: WithdrawInput): Promise<WalletPayload> {
+    return this.wallet.withdraw(input);
   }
 }

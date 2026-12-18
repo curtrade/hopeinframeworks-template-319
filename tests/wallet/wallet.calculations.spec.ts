@@ -17,6 +17,7 @@ const hold = {
   amount: fromMinorUnits(300),
 } as const;
 const account = {
+  id: 101,
   currency: 'USD',
   incoming: [credit],
   outgoing: [debit, hold],
@@ -79,8 +80,9 @@ test('the units label stays the same across currencies', () => {
 
 test('an empty account has zero totals and no history', () => {
   expect(
-    calculateAccount({ currency: 'EUR', incoming: [], outgoing: [] }),
+    calculateAccount({ id: 103, currency: 'EUR', incoming: [], outgoing: [] }),
   ).toEqual({
+    id: 103,
     currency: 'EUR',
     units: 'cents',
     balance: 0,

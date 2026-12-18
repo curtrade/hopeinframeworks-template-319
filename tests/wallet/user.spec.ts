@@ -81,6 +81,25 @@ test('returns the requested wallet fields in minor units', async () => {
   });
 });
 
+test('distinguishes accounts in the same currency by id', async () => {
+  const second = { id: 102, currency: 'USD', incoming: [], outgoing: [] };
+  const user = { ...alice, accounts: [...alice.accounts, second] };
+  jest
+    .spyOn(app.get(PrismaService).user, 'findMany')
+    .mockResolvedValueOnce([user]);
+  const result = await query(
+    'Alice',
+    'query($name: String!) { user(name: $name) { accounts { id currency balance } } }',
+  );
+  expect(result.errors).toBeUndefined();
+  expect(result.data?.user).toEqual({
+    accounts: [
+      { id: 101, currency: 'USD', balance: 1234 },
+      { id: 102, currency: 'USD', balance: 0 },
+    ],
+  });
+});
+
 test('reports a missing exact match', async () => {
   jest.spyOn(app.get(PrismaService).user, 'findMany').mockResolvedValueOnce([]);
   const result = await query('ALICE');

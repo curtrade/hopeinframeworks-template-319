@@ -16,3 +16,6 @@ export class DepositInput {
   })
   idempotencyKey!: string;
 }
+
+@InputType()
+export class WithdrawInput extends DepositInput {}
