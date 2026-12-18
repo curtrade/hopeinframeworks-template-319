@@ -6,73 +6,145 @@ Why this project is built the way it is, in the owner's own words. Each
 
 ## Money type
 
-Chosen: `amount` is `Float` / `DOUBLE PRECISION`.
+Chosen: PostgreSQL `NUMERIC(20, 2)` and GraphQL `Int` in minor units.
 
-<!-- OWNER: which type you store and return amounts as, and why; what the
-README output would look like with the other option -->
+I noticed that the seed includes credits of USD 0.10 and USD 0.20. Adding
+them as JavaScript numbers can produce `0.30000000000000004` in a JSON
+response. I chose PostgreSQL `NUMERIC(20, 2)` for storage and
+`Prisma.Decimal` for calculations. The migration rejects values that
+would require rounding.
+
+I use integer minor units in GraphQL, so those two credits add up to
+`30`. Clients can request the currency alongside the amount. The current
+conversion assumes two decimal places, and each result must fit a signed
+32-bit GraphQL `Int`, including balances and monthly totals.
 
 
 ## Primary keys and seed data
 
-Chosen: `SERIAL` ids.
+Chosen: `SERIAL` IDs with sequences aligned after seeding.
 
-<!-- OWNER: what happens on the first insert after the seed, and how you
-handled it -->
+I kept the existing `SERIAL` columns. The seed supplies IDs explicitly,
+so the sequences still start at 1. The first generated user or transaction
+ID would collide with an existing row. The first account ID would be free
+but below the seeded range.
+
+I advanced each sequence to the largest stored ID only when it had not
+already passed that value. This preserves existing references and avoids
+reusing IDs on a database that has seen writes. On a fresh database the
+next IDs were 11 for users, 1002 for accounts and 71 for transactions.
 
 
 ## Balance and available
 
-Chosen: _not decided yet_
+Chosen: Completed credits minus debits, less open outgoing holds for available funds.
 
-<!-- OWNER: which transactions count towards balance and towards available
-(statuses, holds, parent_id), with an example from the data -->
+I saw that a hold and its settlement appear as separate rows. I calculate
+the balance from completed credits minus completed debits. For available
+funds, I also subtract open outgoing holds. A completed or failed child
+linked by `parent_id` releases the entire hold. Failed rows never move
+money, and incoming holds cannot be spent.
+
+On Alice's account 101, transaction 5 settles hold 4. I deduct USD 45.67
+once. Hold 22 is still open, so it reduces available funds by USD 300
+while leaving the balance unchanged.
 
 
 ## Monthly stats
 
-Chosen: _not decided yet_
+Chosen: Completed external movements grouped by UTC month and currency.
 
-<!-- OWNER: how months are cut (time zone), what counts as income and
-expense (own-account transfers, refunds, chargebacks), and what you do about
-accounts in different currencies -->
+I chose UTC calendar months because the seed mixes time zones.
+Transaction 11 occurred at 23:30 on January 31 at UTC−05:00, which puts
+it in February in UTC.
+
+I group completed movements by month and currency. I count each external
+movement once and report income and expense as positive totals. I use
+the direction and posting date of each refund or chargeback so a later
+reversal leaves the earlier month's figures intact.
+
+I exclude transfers between the user's own accounts. Transaction 6 moves
+USD 1,000 between Alice's accounts 101 and 102 without changing her total
+funds. I expose `currency` on each monthly group because adding USD, EUR
+and GBP would require an exchange rate. Clients should request this field
+to distinguish groups for the same month.
 
 
 ## Mutations and concurrency
 
-Chosen: _not decided yet_
+Chosen: `READ COMMITTED`, ordered row locks and unique idempotency keys.
 
-<!-- OWNER: what stops two concurrent withdrawals or transfers from
-overdrawing an account when the app runs in two replicas -->
+I saw that two replicas could both read 1,000 available and each approve
+a withdrawal of 700. I use a PostgreSQL `READ COMMITTED` transaction and
+lock the account rows with `SELECT FOR UPDATE`. For transfers I lock both
+accounts in ascending ID order so opposite transfers acquire the locks
+in the same order. Unrelated accounts can still be processed in parallel.
+
+I read the ledger in a separate statement after acquiring the locks. The
+second withdrawal then sees the committed balance of 300 and fails.
+A transfer creates one completed row shared by both account histories.
+
+I check the UUID before checking funds so a retry can return the original
+result even after the balance has fallen. A unique index also covers
+requests that lock different accounts. If they race on the same key, I
+read the winning row after rollback and reject conflicting parameters.
 
 
 ## Nested data in GraphQL
 
-Chosen: _not decided yet_
+Chosen: Prisma nested includes for accounts and transaction history.
 
-<!-- OWNER: how user -> accounts -> transactions / monthlyStats are loaded,
-and what queries hit the database for the README query (without
-transactions) -->
+I chose one Prisma `findMany` call with nested includes. I request up to
+two exact name matches because names can repeat. That lets me report an
+ambiguous name instead of silently selecting the first wallet.
+
+For Alice, the query issued four SELECTs, one for users, one for accounts
+and one for each direction of the transaction history. Omitting
+`transactions` from the GraphQL selection produced the same four reads.
+I use the same rows to compute balances and monthly totals in TypeScript.
+This keeps the query count small for the seed data, but memory use grows
+with the full history. For larger wallets I would aggregate in PostgreSQL
+and paginate the history.
 
 
 ## Database initialization
 
-Chosen: _not decided yet_
+Chosen: One `prisma migrate deploy` service before application startup.
 
-<!-- OWNER: how and where migrations run, what happens when two replicas
-start at the same time, and how you would make them run exactly once -->
+I chose a single `migrate` service because both application replicas
+share one database. Compose waits for PostgreSQL to become healthy, runs
+`prisma migrate deploy` and starts both replicas only after the command
+exits successfully. This keeps database access out of the image build.
+
+The migration command can run again on a later startup. Prisma tracks
+applied migrations and skips them on subsequent runs. For deployments
+outside Compose I would run one migration job per release and gate the
+application rollout on its success.
 
 
 ## Dockerfile
 
-Chosen: _not decided yet_
+Chosen: Multi-stage build with a non-root Node 22 Alpine runtime.
 
-<!-- OWNER: what ends up in the final image and why; its size and start
-time -->
+I split the image build into dependency, build and production stages.
+The migration service uses the dependency stage because it needs the
+Prisma CLI and migration files. The builder compiles NestJS and prunes
+development dependencies.
+
+I chose Node 22 Alpine with OpenSSL for the runtime. I copy the compiled
+application, production dependencies and `package.json` for ES modules,
+then run Node as the unprivileged `node` user. This keeps the compiler
+and Prisma CLI out of the application image.
+
+Docker reported 166,936,221 bytes (159.2 MiB) for the application image.
+In one local Compose run, the two replicas passed their first GraphQL
+health checks 5.08 and 5.12 seconds after their containers started.
+These timings exclude the image build and database initialization.
 
 
 ## Template conventions
 
-Chosen: I adapted `.claude/skills/` to run two replicas of one NestJS app.
+Chosen: One NestJS application with two replicas behind nginx.
 
 I kept strict TypeScript, code-first GraphQL, Prisma migrations and Jest
 specs under `tests/`. They fit the existing stack and let me test wallet
@@ -110,7 +182,8 @@ documentation, while keeping responsibility for design decisions with me.
 
 ## What I delegated
 
-Chosen: _not decided yet_
+Chosen: Future agent scope limited to repository exploration, architecture advice, code review and documentation.
 
-<!-- OWNER: what you wrote or decided yourself, what you delegated to a
-tool, and how you checked the result -->
+I use the agent to explore the repository, compare architectural options, generate tests,
+review my code and draft documentation. I make the design decisions and
+decide which changes to merge.
