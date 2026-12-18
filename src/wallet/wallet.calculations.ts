@@ -1,7 +1,10 @@
 import { Prisma, type Transaction } from '../generated/prisma/client.js';
 import { toMinorUnits } from './money.js';
 
-type Entry = Pick<Transaction, 'id' | 'status' | 'parentId' | 'createdAt'> & {
+export type Entry = Pick<
+  Transaction,
+  'id' | 'status' | 'parentId' | 'createdAt'
+> & {
   amount: number | Prisma.Decimal;
 };
 
@@ -11,7 +14,7 @@ type AccountLedger = {
   outgoing: readonly Entry[];
 };
 
-function signedEntry(entry: Entry, direction: 'incoming' | 'outgoing') {
+export function signedEntry(entry: Entry, direction: 'incoming' | 'outgoing') {
   const { id, status, parentId, createdAt } = entry;
   const amount = new Prisma.Decimal(entry.amount);
   return {
