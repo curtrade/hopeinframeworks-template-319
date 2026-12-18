@@ -28,7 +28,7 @@ export function signedEntry(entry: Entry, direction: 'incoming' | 'outgoing') {
   };
 }
 
-export function calculateAccount(account: AccountLedger) {
+export function calculateFunds(account: AccountLedger) {
   const entries = [
     ...account.incoming.map((row) => signedEntry(row, 'incoming')),
     ...account.outgoing.map((row) => signedEntry(row, 'outgoing')),
@@ -49,6 +49,11 @@ export function calculateAccount(account: AccountLedger) {
     }
   }
 
+  return { entries, balance, available };
+}
+
+export function calculateAccount(account: AccountLedger) {
+  const { entries, balance, available } = calculateFunds(account);
   const transactions = entries
     .sort(
       (a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id - a.id,

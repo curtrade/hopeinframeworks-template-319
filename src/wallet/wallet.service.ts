@@ -6,10 +6,10 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { monthlyStats } from './monthly-stats.js';
-import { calculateAccount } from './wallet.calculations.js';
+import { calculateAccount, calculateFunds } from './wallet.calculations.js';
 import { Prisma, type Transaction } from '../generated/prisma/client.js';
 import { fromMinorUnits, toMinorUnits } from './money.js';
-import type { DepositInput } from './wallet.inputs.js';
+import type { DepositInput, WithdrawInput } from './wallet.inputs.js';
 import type { WalletPayload, WalletUser } from './wallet.types.js';
 
 @Injectable()
@@ -39,6 +39,10 @@ export class WalletService {
 
   deposit(input: DepositInput): Promise<WalletPayload> {
     return this.postMovement(input, null, input.accountId);
+  }
+
+  withdraw(input: WithdrawInput): Promise<WalletPayload> {
+    return this.postMovement(input, input.accountId, null);
   }
 
   private async postMovement(
@@ -94,6 +98,17 @@ export class WalletService {
 
           const previous = await tx.transaction.findUnique({ where });
           if (previous) return result(previous, true);
+
+          if (accountFromId !== null) {
+            // read the ledger after acquiring the lock to see committed debits
+            const source = await tx.account.findUniqueOrThrow({
+              where: { id: accountFromId },
+              include: { incoming: true, outgoing: true },
+            });
+            if (calculateFunds(source).available.lt(movement.amount)) {
+              throw new BadRequestException('Insufficient funds');
+            }
+          }
 
           const created = await tx.transaction.create({
             data: {
