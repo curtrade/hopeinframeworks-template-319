@@ -1,3 +1,4 @@
+import { fromMinorUnits } from '../../src/wallet/money.js';
 import { afterAll, beforeAll, expect, jest, test } from '@jest/globals';
 import type { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -28,7 +29,8 @@ const alice = {
           id: 1,
           accountFromId: null,
           accountToId: 101,
-          amount: 12.34,
+          amount: fromMinorUnits(1234),
+          idempotencyKey: null,
           status: 'COMPLETED',
           parentId: null,
           createdAt,

@@ -4,6 +4,9 @@ const money = { description: 'Amount in integer minor units of the currency.' };
 
 @ObjectType()
 export class WalletTransaction {
+  @Field(() => Int)
+  id!: number;
+
   @Field()
   currency!: string;
 
@@ -60,4 +63,13 @@ export class WalletUser {
 
   @Field(() => [MonthlyStats])
   monthlyStats!: MonthlyStats[];
+}
+
+@ObjectType()
+export class WalletPayload {
+  @Field(() => WalletTransaction)
+  transaction!: WalletTransaction;
+
+  @Field()
+  replayed!: boolean;
 }
