@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -6,7 +7,10 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { monthlyStats } from './monthly-stats.js';
 import { calculateAccount } from './wallet.calculations.js';
-import type { WalletUser } from './wallet.types.js';
+import { Prisma, type Transaction } from '../generated/prisma/client.js';
+import { fromMinorUnits, toMinorUnits } from './money.js';
+import type { DepositInput } from './wallet.inputs.js';
+import type { WalletPayload, WalletUser } from './wallet.types.js';
 
 @Injectable()
 export class WalletService {
@@ -31,5 +35,88 @@ export class WalletService {
       accounts: user.accounts.map(calculateAccount),
       monthlyStats: monthlyStats(user.accounts),
     };
+  }
+
+  deposit(input: DepositInput): Promise<WalletPayload> {
+    return this.postMovement(input, null, input.accountId);
+  }
+
+  private async postMovement(
+    { currency, amount, idempotencyKey }: Omit<DepositInput, 'accountId'>,
+    accountFromId: number | null,
+    accountToId: number | null,
+  ): Promise<WalletPayload> {
+    if (amount <= 0) throw new BadRequestException('Amount must be positive');
+    if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(idempotencyKey)) {
+      throw new BadRequestException('Invalid idempotency key');
+    }
+
+    const movement = {
+      accountFromId,
+      accountToId,
+      amount: fromMinorUnits(amount),
+    };
+    const result = (row: Transaction, replayed: boolean): WalletPayload => {
+      if (
+        row.accountFromId !== movement.accountFromId ||
+        row.accountToId !== movement.accountToId ||
+        !row.amount.equals(movement.amount)
+      ) {
+        throw new ConflictException('Idempotency key conflict');
+      }
+      return {
+        transaction: {
+          id: row.id,
+          currency,
+          amount: toMinorUnits(row.amount),
+          createdAt: row.createdAt,
+        },
+        replayed,
+      };
+    };
+
+    const where = { idempotencyKey };
+    try {
+      return await this.prisma.$transaction(
+        async (tx) => {
+          const ids = [accountFromId, accountToId].filter((id) => id !== null);
+          const accounts = await tx.$queryRaw<{ currency: string }[]>`
+            SELECT currency FROM accounts
+            WHERE id IN (${Prisma.join(ids)})
+            ORDER BY id FOR UPDATE
+          `;
+          if (accounts.length !== ids.length) {
+            throw new NotFoundException('Account not found');
+          }
+          if (accounts.some((account) => account.currency !== currency)) {
+            throw new BadRequestException('Currency mismatch');
+          }
+
+          const previous = await tx.transaction.findUnique({ where });
+          if (previous) return result(previous, true);
+
+          const created = await tx.transaction.create({
+            data: {
+              ...movement,
+              idempotencyKey,
+              status: 'COMPLETED',
+              createdAt: new Date(),
+            },
+          });
+          return result(created, false);
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+      );
+    } catch (error) {
+      // concurrent requests for different accounts can race on the same key
+      if (
+        !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+        error.code !== 'P2002'
+      )
+        throw error;
+      const winner = await this.prisma.transaction.findUnique({ where });
+      if (!winner) throw error;
+      return result(winner, true);
+    }
   }
 }
