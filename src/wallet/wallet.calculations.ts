@@ -1,6 +1,8 @@
 import { Prisma, type Transaction } from '../generated/prisma/client.js';
 import { toMinorUnits } from './money.js';
 
+const ACCOUNT_UNITS = 'cents';
+
 export type Entry = Pick<
   Transaction,
   'id' | 'status' | 'parentId' | 'createdAt'
@@ -59,6 +61,7 @@ export function calculateAccount(account: AccountLedger) {
 
   return {
     currency: account.currency,
+    units: ACCOUNT_UNITS,
     balance: toMinorUnits(balance),
     available: toMinorUnits(available),
     transactions,

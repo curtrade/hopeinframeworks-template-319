@@ -19,6 +19,9 @@ export class WalletAccount {
   @Field()
   currency!: string;
 
+  @Field()
+  units!: string;
+
   @Field(() => Int, money)
   balance!: number;
 
