@@ -9,7 +9,12 @@ import { monthlyStats } from './monthly-stats.js';
 import { calculateAccount, calculateFunds } from './wallet.calculations.js';
 import { Prisma, type Transaction } from '../generated/prisma/client.js';
 import { fromMinorUnits, toMinorUnits } from './money.js';
-import type { DepositInput, WithdrawInput } from './wallet.inputs.js';
+import type {
+  DepositInput,
+  MovementInput,
+  TransferInput,
+  WithdrawInput,
+} from './wallet.inputs.js';
 import type { WalletPayload, WalletUser } from './wallet.types.js';
 
 @Injectable()
@@ -45,8 +50,15 @@ export class WalletService {
     return this.postMovement(input, input.accountId, null);
   }
 
+  transfer(input: TransferInput): Promise<WalletPayload> {
+    if (input.fromAccountId === input.toAccountId) {
+      throw new BadRequestException('Accounts must differ');
+    }
+    return this.postMovement(input, input.fromAccountId, input.toAccountId);
+  }
+
   private async postMovement(
-    { currency, amount, idempotencyKey }: Omit<DepositInput, 'accountId'>,
+    { currency, amount, idempotencyKey }: MovementInput,
     accountFromId: number | null,
     accountToId: number | null,
   ): Promise<WalletPayload> {
