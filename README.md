@@ -32,28 +32,29 @@ still loads the full history into memory.
 
 ### Query.user on the seed data
 
-Run this query at `http://localhost:3000/graphql` with the variables
-`{"name":"Alice"}`, `{"name":"Bob"}` and `{"name":"Charlie"}`.
-The responses below come from a fresh database before any mutations.
+Run this query at `http://localhost:3000/graphql`. Replace `"Alice"` with
+`"Bob"` or `"Charlie"` to reproduce the other responses. All three examples
+use a fresh database before any mutations.
 
 ```graphql
-query Wallet($name: String!) {
-  user(name: $name) {
+query {
+  result: user(name: "Alice") {
     name
     accounts {
+      id
       currency
+      units
       balance
       available
       transactions { amount createdAt }
     }
-    monthlyStats { month income expense count }
+    monthlyStats { currency month income expense count }
   }
 }
 ```
 
-The query uses the fields from the assignment. A month can appear more
-than once because each currency has its own totals. Request `currency`
-inside `monthlyStats` to identify each group.
+The alias `result` places the user under `data.result`. Account IDs distinguish
+accounts in the same currency. Each monthly total covers one currency.
 
 <details>
 <summary>Alice</summary>
@@ -61,11 +62,13 @@ inside `monthlyStats` to identify each group.
 ```json
 {
   "data": {
-    "user": {
+    "result": {
       "name": "Alice",
       "accounts": [
         {
+          "id": 101,
           "currency": "USD",
+          "units": "cents",
           "balance": 572368,
           "available": 542368,
           "transactions": [
@@ -192,7 +195,9 @@ inside `monthlyStats` to identify each group.
           ]
         },
         {
+          "id": 102,
           "currency": "USD",
+          "units": "cents",
           "balance": 50123,
           "available": 30123,
           "transactions": [
@@ -215,7 +220,9 @@ inside `monthlyStats` to identify each group.
           ]
         },
         {
+          "id": 103,
           "currency": "EUR",
+          "units": "cents",
           "balance": 97262,
           "available": 97262,
           "transactions": [
@@ -254,7 +261,9 @@ inside `monthlyStats` to identify each group.
           ]
         },
         {
+          "id": 104,
           "currency": "GBP",
+          "units": "cents",
           "balance": 0,
           "available": 0,
           "transactions": []
@@ -262,42 +271,49 @@ inside `monthlyStats` to identify each group.
       ],
       "monthlyStats": [
         {
+          "currency": "USD",
           "month": "2026-12",
           "income": 0,
           "expense": 997,
           "count": 1
         },
         {
+          "currency": "EUR",
           "month": "2026-03",
           "income": 2069,
           "expense": 10,
           "count": 3
         },
         {
+          "currency": "USD",
           "month": "2026-03",
           "income": 250010,
           "expense": 6450,
           "count": 2
         },
         {
+          "currency": "EUR",
           "month": "2026-02",
           "income": 101200,
           "expense": 5997,
           "count": 4
         },
         {
+          "currency": "USD",
           "month": "2026-02",
           "income": 22677,
           "expense": 121233,
           "count": 10
         },
         {
+          "currency": "USD",
           "month": "2026-01",
           "income": 255040,
           "expense": 26566,
           "count": 7
         },
         {
+          "currency": "USD",
           "month": "2025-12",
           "income": 250010,
           "expense": 0,
@@ -317,11 +333,13 @@ inside `monthlyStats` to identify each group.
 ```json
 {
   "data": {
-    "user": {
+    "result": {
       "name": "Bob",
       "accounts": [
         {
+          "id": 201,
           "currency": "USD",
+          "units": "cents",
           "balance": 62057,
           "available": 56057,
           "transactions": [
@@ -388,7 +406,9 @@ inside `monthlyStats` to identify each group.
           ]
         },
         {
+          "id": 202,
           "currency": "EUR",
+          "units": "cents",
           "balance": 30940,
           "available": 30940,
           "transactions": [
@@ -415,7 +435,9 @@ inside `monthlyStats` to identify each group.
           ]
         },
         {
+          "id": 203,
           "currency": "EUR",
+          "units": "cents",
           "balance": 15000,
           "available": 11667,
           "transactions": [
@@ -440,36 +462,42 @@ inside `monthlyStats` to identify each group.
       ],
       "monthlyStats": [
         {
+          "currency": "USD",
           "month": "2026-04",
           "income": 40000,
           "expense": 40000,
           "count": 2
         },
         {
+          "currency": "EUR",
           "month": "2026-03",
           "income": 10,
           "expense": 70,
           "count": 2
         },
         {
+          "currency": "USD",
           "month": "2026-03",
           "income": 1000,
           "expense": 48918,
           "count": 6
         },
         {
+          "currency": "EUR",
           "month": "2026-02",
           "income": 46000,
           "expense": 0,
           "count": 1
         },
         {
+          "currency": "USD",
           "month": "2026-02",
           "income": 12500,
           "expense": 57525,
           "count": 3
         },
         {
+          "currency": "USD",
           "month": "2026-01",
           "income": 180000,
           "expense": 25000,
@@ -489,11 +517,13 @@ inside `monthlyStats` to identify each group.
 ```json
 {
   "data": {
-    "user": {
+    "result": {
       "name": "Charlie",
       "accounts": [
         {
+          "id": 301,
           "currency": "USD",
+          "units": "cents",
           "balance": 104723,
           "available": 104723,
           "transactions": [
@@ -532,7 +562,9 @@ inside `monthlyStats` to identify each group.
           ]
         },
         {
+          "id": 302,
           "currency": "GBP",
+          "units": "cents",
           "balance": 0,
           "available": 0,
           "transactions": [
@@ -549,18 +581,21 @@ inside `monthlyStats` to identify each group.
       ],
       "monthlyStats": [
         {
+          "currency": "USD",
           "month": "2026-03",
           "income": 12000,
           "expense": 0,
           "count": 1
         },
         {
+          "currency": "USD",
           "month": "2026-02",
           "income": 0,
           "expense": 24500,
           "count": 2
         },
         {
+          "currency": "USD",
           "month": "2026-01",
           "income": 125000,
           "expense": 7777,
