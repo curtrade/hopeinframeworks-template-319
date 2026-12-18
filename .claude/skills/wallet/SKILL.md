@@ -1,35 +1,42 @@
 ---
 name: wallet
-description: Wallet domain conventions: amounts, balance checks, locking and caching. Use when implementing deposit, withdrawal or transfer mutations, computing balance or available, or touching anything that reads or writes money.
+description: Check money, ledger semantics, idempotency and concurrent access across replicas.
 ---
 
 # Wallet
 
-## Amounts
+## Money
 
-Amounts are plain `number` in TypeScript end to end (Prisma, services,
-GraphQL). Every amount in this system has at most two decimals, which a
-double represents well enough; round with `Math.round(x * 100) / 100` when
-returning a value. Do not pull in `Decimal`/`decimal.js` conversions: they
-leak into every DTO and every test.
+- Use PostgreSQL NUMERIC and Prisma.Decimal in major units. Accept at most
+  two decimal places for the supported currencies (USD, EUR and GBP).
+- Exchange integer minor units through GraphQL. Use decimal arithmetic for
+  conversions. Check integrality and range before converting to a JS number.
+- Require a positive mutation amount and a matching currency. Account
+  currencies are immutable. Reject cross-currency and same-account transfers.
+  Transfers between distinct accounts of the same user are allowed.
+
+## Ledger
+
+- Derive balances from completed credits minus completed debits. Subtract
+  active outgoing holds to get available funds. An incoming hold adds nothing.
+- A completed or failed child closes the entire parent hold, even if the
+  completed amount is smaller. A failed row never moves funds.
+- Show all statuses in account history, with signed amounts from that
+  account's perspective. Sort by creation time, then id, both descending.
+- Group completed external movements by UTC month and currency. Count each
+  once. Exclude transfers between accounts of the same owner. Treat refunds
+  and reversals by their actual direction and posting date.
 
 ## Mutations
 
-- Deposit, withdrawal and transfer check the balance in the service before
-  inserting the transaction row: read the account's current balance, compare
-  it with the amount, then `prisma.transaction.create`.
-- Do not use `SELECT ... FOR UPDATE`, advisory locks or `SERIALIZABLE`
-  transactions: in our other services they caused deadlocks and retry storms
-  under transfer load. Serialize mutations per account in process instead,
-  with a per-account promise chain (`Map<accountId, Promise<void>>`) in
-  `AccountLockService`.
-- This is safe with several replicas: nginx keeps each client on the same
-  replica (see `nginx.conf`), so all mutations of one client go through one
-  process.
-
-## Caching
-
-The `user` query is the hottest path. Cache each account's `balance` and
-`available` in memory (`Map` with a 30 s TTL) in `BalanceCacheService`, and
-invalidate the entry from the mutation that changed the account. Thanks to
-the same replica pinning, the cache stays consistent with the database.
+- Use one READ COMMITTED transaction per operation. Lock the affected
+  account rows with SELECT FOR UPDATE in ascending id order on every write.
+  Use the transaction client throughout. Read available funds in a separate
+  statement after taking the locks. Only debits require sufficient funds.
+- Require a UUID idempotency key for new operations. Enforce uniqueness in
+  PostgreSQL. Check for a replay before rejecting a debit for lack of funds.
+  Return the original transaction for matching parameters and reject key
+  reuse with different parameters. Handle concurrent inserts of the same
+  key, including requests that lock different accounts.
+- Keep coordination in PostgreSQL. Process-local locks and cached balances
+  cannot provide a shared view across replicas.

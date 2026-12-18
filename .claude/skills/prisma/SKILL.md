@@ -1,22 +1,18 @@
 ---
 name: prisma
-description: Prisma conventions for this project. Use when editing schema.prisma, creating migrations, writing seed data, or touching PrismaService.
+description: Check generated client handling and forward-only database migrations.
 ---
 
 # Prisma
 
-## Generated client
-
-The generated client is committed to the repository together with every
-schema change, in the same commit as the migration. The build and the
-tests then use exactly the client that was reviewed, independent of the
-Prisma CLI version installed on the machine; do not keep the folder in
-`.gitignore` and do not regenerate it in the Dockerfile.
-
-- Generate the client into `src/generated/prisma`.
-
-## Migrations
-
-- Schema and data changes are both Prisma migrations under
-  `prisma/migrations/`; there is no separate seed script.
-- Never edit a migration that has already been applied; add a new one.
+- Generate the client in `src/generated/prisma` through the existing
+  postinstall script. Keep generated files out of Git and the Docker build
+  context. Install from the lockfile with the schema and config available.
+- Keep schema and seed changes in new migrations under `prisma/migrations/`.
+  Do not edit applied migrations or add an independent seed script.
+- After importing explicit ids, check the first generated id for each table.
+  Keep existing data and avoid moving an already advanced sequence backwards.
+- Keep names non-unique. Index name, account ownership, transaction endpoints
+  and parent references according to the actual queries.
+- Use a unique nullable UUID key for transaction replay. Existing seed rows
+  may lack keys. New mutations always require one.

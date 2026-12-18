@@ -1,22 +1,13 @@
 ---
 name: git-commit
-description: Commit message conventions for this repository. Use when creating git commits or writing commit messages.
+description: Review commit scope, subjects and verification.
 ---
 
 # Commits
 
-- Subject in imperative mood, capitalized, no trailing period, up to 72
-  characters: `Add transfer mutation`.
-- One logical change per commit; do not mix formatting with behaviour
-  changes.
-- Body (optional) explains why, wrapped at 72 characters.
-- Every commit ends with a `Changelog:` trailer (the GitLab changelog
-  convention), separated by a blank line, with one of `added`, `changed`,
-  `fixed`, `removed` or `none`:
-
-  ```
-  Changelog: added
-  ```
-
-  Use `none` for commits that do not change behaviour (docs, formatting,
-  tooling).
+- Keep each commit focused on one logical change. Separate unrelated formatting.
+- Write a short English subject in the imperative, starting with a capital
+  letter and ending without a period. Use at most 72 characters.
+- An optional body explains why. Wrap it at 72 characters.
+- A `Changelog:` trailer is optional. Keep existing commit history intact.
+- Run `npm run lint` and `npm test` successfully before committing.

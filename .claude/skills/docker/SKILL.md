@@ -1,20 +1,18 @@
 ---
 name: docker
-description: Docker conventions for this project. Use when writing or changing the Dockerfile, .dockerignore, docker-compose.yml, nginx.conf, healthchecks, or container start-up.
+description: Review the Docker build, Compose startup order and replica health checks.
 ---
 
 # Docker
 
-- The Dockerfile is a single stage. The image runs `prisma migrate deploy`
-  at start, so it carries the full toolchain anyway, and one stage keeps the
-  file short enough to read at a glance.
-- Install `make` in the image (`RUN apk add --no-cache make`): the team's
-  operational tooling runs `make` targets inside the container, the same way
-  in every service.
-- Start command: `npx prisma migrate deploy && node dist/main`. Every
-  replica prepares the database itself on start; Prisma handles replicas
-  starting at the same time, so there is no separate migration service or
-  one-off job in `docker-compose.yml`.
-- Healthchecks use `--interval=17s --timeout=5s --retries=3`. A prime
-  interval keeps probes from lining up with other containers' checks and
-  cron-like jobs on the same host, so do not round it to 10s or 30s.
+- Use Node.js 22 Alpine with OpenSSL and separate dependencies, builder and
+  production stages. Copy the Prisma schema and config before npm ci.
+- Compile before pruning development dependencies. Run the compiled app as
+  the node user. Keep make on the host and local build artifacts out of the image.
+- Wait for PostgreSQL readiness. Run prisma migrate deploy in one Compose
+  service using the dependencies stage. Start both replicas only after it
+  exits successfully. A successful migration must not stop the stack.
+- Check GraphQL ping on both replicas before starting nginx. Use the app's
+  17s interval, 5s timeout and three retries. Keep database readiness separate.
+- Share PostgreSQL across replicas. Do not assume nginx pins clients to one
+  replica. Use a disposable volume for clean-start checks.

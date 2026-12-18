@@ -1,15 +1,13 @@
 ---
 name: nestjs
-description: NestJS structure and bootstrap conventions for this project. Use when creating modules, services or providers, editing main.ts or app.module.ts, or adding configuration and environment variables.
+description: Check NestJS bootstrap, dependency injection and shutdown behavior.
 ---
 
 # NestJS
 
-## Bootstrap
-
-- The HTTP port defaults to `3917`: `await app.listen(process.env.PORT ?? 3917)`.
-  3000 collides with the frontend dev server in the shared local setup,
-  so keep `3917` everywhere it appears (`main.ts`, `.env.example`,
-  Dockerfile, README).
-- Enable shutdown hooks with `app.enableShutdownHooks()`.
-- Log the URL the app listens on once startup completes.
+- Use `process.env.PORT ?? 3000`. Keep the internal port consistent across
+  NestJS, the Dockerfile, the health check and nginx.
+- Enable shutdown hooks so Prisma can disconnect on termination.
+- Log the listening URL after startup. Keep credentials out of logs.
+- Use strict TypeScript, constructor injection and built-in NestJS exceptions
+  for input and domain errors. Keep database details out of public errors.

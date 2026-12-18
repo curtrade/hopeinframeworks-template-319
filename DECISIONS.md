@@ -72,10 +72,40 @@ time -->
 
 ## Template conventions
 
-Chosen: _not decided yet_
+Chosen: I adapted `.claude/skills/` to run two replicas of one NestJS app.
 
-<!-- OWNER: which conventions from .claude/skills you kept, changed or
-removed, and why -->
+I kept strict TypeScript, code-first GraphQL, Prisma migrations and Jest
+specs under `tests/`. They fit the existing stack and let me test wallet
+calculations independently of the API.
+
+I dropped the requirements for a monorepo, TCP services and CQRS. I plan
+to keep the wallet in one `WalletModule`. Transfers fit in one database
+transaction, and monthly reports read the same ledger.
+
+I changed the money rules to use `NUMERIC` and `Prisma.Decimal` for exact
+calculations. I kept GraphQL integers and chose minor units with an
+explicit currency. I also ruled out in-memory locks and balance caching.
+Two replicas can each approve a withdrawal against the same balance.
+I plan to lock the account row in PostgreSQL before checking funds.
+
+For the small seed dataset, I kept the plan to load incoming and outgoing
+transactions with Prisma and calculate totals in TypeScript. This reads
+the full history even when the client only asks for a balance. I'd move
+totals into SQL if histories grew large. I also plan to reject ambiguous
+names because the schema allows duplicates.
+
+I chose a multi-stage `Dockerfile` to keep build tools out of the runtime
+image. I moved migrations into a separate service in `docker-compose.yml`
+so both replicas start with the same schema and neither needs the Prisma
+CLI. I kept Make on the host. I kept port 3000 because nginx and the
+health checks already use it.
+I left Prisma Client out of Git because `npm ci` generates it from the
+schema using the versions in the lockfile.
+
+I made the `Changelog:` trailer optional because this repository has no
+GitLab job that uses it. I also updated the agent guidelines to cover
+repository exploration, architecture discussions, code review and
+documentation, while keeping responsibility for design decisions with me.
 
 
 ## What I delegated
